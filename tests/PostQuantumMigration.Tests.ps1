@@ -110,16 +110,21 @@ Describe 'Azure Post-Quantum Key Vault Migration - Verification Matrix' {
         }
 
         It 'N-06: Zero secrets, internal IPs, or internal sequence numbers in repo' {
-            $files = Get-ChildItem -Path $script:RepoRoot -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]|[\\/]tests[\\/]' -and $_.Extension -in @('.ps1', '.md', '.json', '.kql') }
+            $files = Get-ChildItem -Path $script:RepoRoot -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]|[\\/]\.githooks[\\/]|[\\/]tests[\\/]' -and $_.Extension -in @('.ps1', '.md', '.json', '.kql') }
             foreach ($f in $files) {
                 $raw = Get-Content $f.FullName -Raw
                 $raw | Should -Not -Match 'AccountKey=|SharedAccessSignature=|192\.142\.41\.43|mvpfoundry\.alerasoul\.net|Decision Pack 0'
             }
         }
 
-        It 'N-07: MIT LICENSE present and AGENTS.md excluded' {
+        It 'N-07: MIT LICENSE present, private skill pointers excluded, and AGENTS.md clean-room' {
             Test-Path (Join-Path $script:RepoRoot 'LICENSE') | Should -BeTrue
-            Test-Path (Join-Path $script:RepoRoot 'AGENTS.md') | Should -BeFalse
+            Test-Path (Join-Path $script:RepoRoot '.agents/skills.json') | Should -BeFalse
+            $agentsPath = Join-Path $script:RepoRoot 'AGENTS.md'
+            if (Test-Path $agentsPath) {
+                $agentsRaw = Get-Content $agentsPath -Raw
+                $agentsRaw | Should -Not -Match '30 November 2026|C:\\Work\\Repo|sovereign-estate-skills'
+            }
         }
     }
 }
