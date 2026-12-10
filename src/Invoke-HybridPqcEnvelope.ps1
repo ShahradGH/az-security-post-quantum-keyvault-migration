@@ -78,7 +78,7 @@ function runHybridKem() {
   const ephPubDer = eph.publicKey.export({ format: 'der', type: 'spki' });
   const aad = Buffer.concat([ephPubDer, mlCt]);
   const key = Buffer.from(crypto.hkdfSync('sha256', Buffer.concat([ecdh, mlSecret]), salt, Buffer.from('CONTOSO-PQC-KEM-V2'), 32));
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
   cipher.setAAD(aad);
   const enc = Buffer.concat([cipher.update(Buffer.from(payload, 'utf8')), cipher.final()]);
   const tag = cipher.getAuthTag();
@@ -91,7 +91,8 @@ function runHybridKem() {
     const recvEcdh = crypto.diffieHellman({ privateKey: rx.privateKey, publicKey: eph.publicKey });
     const recvMl = crypto.decapsulate(rk.privateKey, recvCt);
     const recvKey = Buffer.from(crypto.hkdfSync('sha256', Buffer.concat([recvEcdh, recvMl]), salt, Buffer.from('CONTOSO-PQC-KEM-V2'), 32));
-    const dec = crypto.createDecipheriv('aes-256-gcm', recvKey, iv);
+    if (tag.byteLength !== 16) throw new Error('Invalid GCM authentication tag length');
+    const dec = crypto.createDecipheriv('aes-256-gcm', recvKey, iv, { authTagLength: 16 });
     dec.setAAD(Buffer.concat([ephPubDer, recvCt]));
     dec.setAuthTag(tag);
     const plain = Buffer.concat([dec.update(enc), dec.final()]).toString('utf8');
