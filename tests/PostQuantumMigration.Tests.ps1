@@ -3,6 +3,7 @@ BeforeAll {
     $script:ReadinessPath = Join-Path $script:RepoRoot 'src/Test-KeyVaultPostQuantumReadiness.ps1'
     $script:RotationPath = Join-Path $script:RepoRoot 'src/Invoke-KeyVaultPqcRotation.ps1'
     $script:MtuPath = Join-Path $script:RepoRoot 'src/Test-TlsMtuFragmentation.ps1'
+    $script:HybridEnvelopePath = Join-Path $script:RepoRoot 'src/Invoke-HybridPqcEnvelope.ps1'
     $script:AiPath = Join-Path $script:RepoRoot 'ai/Invoke-CbomRiskPrioritiser.ps1'
     $script:GraphPath = Join-Path $script:RepoRoot 'graph/Send-CisoCbomBriefing.ps1'
     $script:KqlPath = Join-Path $script:RepoRoot 'queries/KeyVault-Cipher-Audit.kql'
@@ -11,7 +12,7 @@ BeforeAll {
 Describe 'Azure Post-Quantum Key Vault Migration - Verification Matrix' {
     Context 'Positive Path: CBOM Prioritisation, Key Vault P90D Rotation, MTU 1500 & Graph Briefing' {
         It 'P-01: All PowerShell scripts parse cleanly with zero AST syntax errors' {
-            foreach ($path in @($script:ReadinessPath, $script:RotationPath, $script:MtuPath, $script:AiPath, $script:GraphPath)) {
+            foreach ($path in @($script:ReadinessPath, $script:RotationPath, $script:MtuPath, $script:HybridEnvelopePath, $script:AiPath, $script:GraphPath)) {
                 Test-Path $path | Should -BeTrue
                 $errors = $null
                 [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
@@ -74,6 +75,16 @@ Describe 'Azure Post-Quantum Key Vault Migration - Verification Matrix' {
             (Get-Item (Join-Path $script:RepoRoot 'README.md')).Length | Should -BeGreaterThan 4000
             Test-Path (Join-Path $script:RepoRoot 'diagrams/azure-stencil-post-quantum-topology.png') | Should -BeTrue
         }
+
+        It 'P-08: Invoke-HybridPqcEnvelope verifies live Hybrid X25519+ML-KEM-768 and Ed25519+ML-DSA-65' {
+            $res = & $script:HybridEnvelopePath -Operation SelfTest
+            $res.valid | Should -BeTrue
+            $res.verdict | Should -Be 'VERIFIED_HYBRID_PQC_ENVELOPE'
+            $res.signatureVerification.ed25519Valid | Should -BeTrue
+            $res.signatureVerification.mlDsa65Valid | Should -BeTrue
+            $res.kemVerification.valid | Should -BeTrue
+            $res.kemVerification.mlKemCiphertextBytes | Should -Be 1088
+        }
     }
 
     Context 'Negative Path: Weak Keys, Missing Rotation, PMTU Fragmentation, AI Abstention & Zero-Leak' {
@@ -125,6 +136,14 @@ Describe 'Azure Post-Quantum Key Vault Migration - Verification Matrix' {
                 $agentsRaw = Get-Content $agentsPath -Raw
                 $agentsRaw | Should -Not -Match '30 November 2026|C:\\Work\\Repo|sovereign-estate-skills'
             }
+        }
+
+        It 'N-08: Invoke-HybridPqcEnvelope fails closed when ML-KEM-768 ciphertext or ML-DSA-65 signature is tampered' {
+            $res = & $script:HybridEnvelopePath -Operation SelfTest -SimulateTamper
+            $res.valid | Should -BeFalse
+            $res.verdict | Should -Be 'VETO_HYBRID_PQC_TAMPER_DETECTED'
+            $res.signatureVerification.mlDsa65Valid | Should -BeFalse
+            $res.kemVerification.valid | Should -BeFalse
         }
     }
 }

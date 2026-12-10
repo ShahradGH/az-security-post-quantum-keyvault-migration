@@ -63,6 +63,7 @@ $plan = ./ai/Invoke-CbomRiskPrioritiser.ps1 -CbomAssets $cbom
 - `src/Test-KeyVaultPostQuantumReadiness.ps1` — Key size, `P90D` rotation & TLS 1.3 readiness gate
 - `src/Invoke-KeyVaultPqcRotation.ps1` — Key Vault REST `7.5` `rotationPolicy` (`P90D`) & key rotation
 - `src/Test-TlsMtuFragmentation.ps1` — Hybrid `X25519MLKEM768` Path MTU fragmentation probe
+- `src/Invoke-HybridPqcEnvelope.ps1` — Zero-dependency Hybrid `X25519 + ML-KEM-768` & `Ed25519 + ML-DSA-65` reference verifier (Checkpoint v2)
 - `ai/Invoke-CbomRiskPrioritiser.ps1` — AI CBOM HNDL risk scorer & phased wave planner
 - `ai/cbom-hndl-scoring-model.json` — Mosca's Theorem weights & Foundry tool schema
 - `graph/Send-CisoCbomBriefing.ps1` — Microsoft Graph v2.x CISO Teams Adaptive Card & SharePoint logger
